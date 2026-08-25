@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vector Addition and Equilibrium Explorer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --text: #18212f;
+      --muted: #5d6a7a;
+      --border: #cfd8e5;
+      --grid: #dfe5ee;
+      --axis: #536174;
+      --a: #165dff;
+      --b: #df3348;
+      --c: #ed8b00;
+      --r: #16874b;
+      --e: #8136b2;
+      --good-bg: #dff5e7;
+      --good-text: #126b39;
+      --bad-bg: #fde3e6;
+      --bad-text: #a61d30;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .app {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(1.35rem, 2.5vw, 2rem);
+    }
+
+    .controls,
+    .plot-card,
+    .info-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .controls {
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .sliders {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(210px, 1fr));
+      gap: 12px 18px;
+    }
+
+    .vector-control {
+      padding-left: 10px;
+      border-left: 4px solid var(--a);
+    }
+
+    .vector-control.b { border-left-color: var(--b); }
+    .vector-control.c { border-left-color: var(--c); }
+
+    .control-line { margin-bottom: 9px; }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 3px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    output {
+      font-variant-numeric: tabular-nums;
+      font-weight: 400;
+    }
+
+    input[type="range"] { width: 100%; }
+
+    .options {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      padding-top: 13px;
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .options label {
+      display: inline-flex;
+      justify-content: flex-start;
+      align-items: center;
+      margin: 0;
+      font-weight: 400;
+    }
+
+    .status {
+      margin-left: auto;
+      padding: 7px 12px;
+      border-radius: 7px;
+      background: var(--bad-bg);
+      color: var(--bad-text);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .status.good {
+      background: var(--good-bg);
+      color: var(--good-text);
+    }
+
+    .plots {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .plot-card { padding: 10px; }
+    .plot-card h2, .info-card h2 {
+      margin: 0 0 7px;
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 330px;
+      background: #fff;
+    }
+
+    .info-card {
+      padding: 14px;
+      min-height: 350px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .info-section {
+      border-left: 4px solid var(--a);
+      padding: 6px 8px;
+      background: #f8fafc;
+    }
+
+    .info-section.b { border-left-color: var(--b); }
+    .info-section.c { border-left-color: var(--c); }
+    .info-section.r { border-left-color: var(--r); }
+    .info-section.e { border-left-color: var(--e); }
+
+    .info-section h3 {
+      margin: 0 0 4px;
+      font-size: 0.9rem;
+    }
+
+    .info-section p {
+      margin: 1px 0;
+      color: var(--muted);
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 820px) {
+      .sliders { grid-template-columns: 1fr; }
+      .plots { grid-template-columns: 1fr; }
+      .status { width: 100%; margin-left: 0; text-align: center; }
+    }
+
+    @media (max-width: 480px) {
+      .app { padding: 10px; }
+      canvas { height: 290px; }
+      .info-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Vector Addition and Equilibrium Explorer</h1>
+
+    <section class="controls" aria-label="Vector controls">
+      <div class="sliders">
+        <div class="vector-control">
+          <div class="control-line">
+            <label for="a-mag">Vector A magnitude <output id="a-mag-out">2.00 N</output></label>
+            <input id="a-mag" type="range" min="0" max="5" step="0.01" value="2">
+          </div>
+          <div class="control-line">
+            <label for="a-ang">Vector A angle <output id="a-ang-out">30.0°</output></label>
+            <input id="a-ang" type="range" min="0" max="360" step="1" value="30">
+          </div>
+        </div>
+
+        <div class="vector-control b">
+          <div class="control-line">
+            <label for="b-mag">Vector B magnitude <output id="b-mag-out">2.00 N</output></label>
+            <input id="b-mag" type="range" min="0" max="5" step="0.01" value="2">
+          </div>
+          <div class="control-line">
+            <label for="b-ang">Vector B angle <output id="b-ang-out">120.0°</output></label>
+            <input id="b-ang" type="range" min="0" max="360" step="1" value="120">
+          </div>
+        </div>
+
+        <div class="vector-control c">
+          <div class="control-line">
+            <label for="c-mag">Vector C magnitude <output id="c-mag-out">0.00 N</output></label>
+            <input id="c-mag" type="range" min="0" max="5" step="0.01" value="0">
+          </div>
+          <div class="control-line">
+            <label for="c-ang">Vector C angle <output id="c-ang-out">0.0°</output></label>
+            <input id="c-ang" type="range" min="0" max="360" step="1" value="0">
+          </div>
+        </div>
+      </div>
+
+      <div class="options">
+        <label><input id="show-components" type="checkbox" checked> Show components</label>
+        <label><input id="show-resultant" type="checkbox" checked> Show resultant</label>
+        <label><input id="show-equilibrant" type="checkbox" checked> Show equilibrant</label>
+        <label><input id="show-head" type="checkbox" checked> Show head-to-tail</label>
+        <div id="status" class="status" role="status" aria-live="polite">NOT IN EQUILIBRIUM</div>
+      </div>
+    </section>
+
+    <section class="plots">
+      <div class="plot-card">
+        <h2>Force Table View</h2>
+        <canvas id="force-canvas" aria-label="Force table vector diagram"></canvas>
+      </div>
+      <div class="plot-card">
+        <h2>Head-to-Tail View</h2>
+        <canvas id="head-canvas" aria-label="Head-to-tail vector diagram"></canvas>
+      </div>
+      <div class="plot-card">
+        <h2>Component View</h2>
+        <canvas id="component-canvas" aria-label="Vector component diagram"></canvas>
+      </div>
+      <div class="info-card">
+        <h2>Vector Data</h2>
+        <div id="info-grid" class="info-grid" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = id => document.getElementById(id);
+      const colors = {
+        A: '#165dff', B: '#df3348', C: '#ed8b00',
+        R: '#16874b', E: '#8136b2', grid: '#dfe5ee', axis: '#536174'
+      };
+      const tolerance = 0.05;
+      const inputs = [...document.querySelectorAll('input')];
+      const canvases = [$('force-canvas'), $('head-canvas'), $('component-canvas')];
+
+      const degrees = radians => {
+        let angle = radians * 180 / Math.PI;
+        if (angle < 0) angle += 360;
+        return angle;
+      };
+
+      const vector = (magnitude, angle) => {
+        const radians = angle * Math.PI / 180;
+        return { x: magnitude * Math.cos(radians), y: magnitude * Math.sin(radians) };
+      };
+
+      function state() {
+        const A = { mag: +$('a-mag').value, ang: +$('a-ang').value };
+        const B = { mag: +$('b-mag').value, ang: +$('b-ang').value };
+        const C = { mag: +$('c-mag').value, ang: +$('c-ang').value };
+        Object.assign(A, vector(A.mag, A.ang));
+        Object.assign(B, vector(B.mag, B.ang));
+        Object.assign(C, vector(C.mag, C.ang));
+
+        const R = { x: A.x + B.x + C.x, y: A.y + B.y + C.y };
+        R.mag = Math.hypot(R.x, R.y);
+        R.ang = degrees(Math.atan2(R.y, R.x));
+        const E = { x: -R.x, y: -R.y, mag: R.mag, ang: (R.ang + 180) % 360 };
+
+        return {
+          A, B, C, R, E,
+          showComponents: $('show-components').checked,
+          showResultant: $('show-resultant').checked,
+          showEquilibrant: $('show-equilibrant').checked,
+          showHead: $('show-head').checked
+        };
+      }
+
+      function prepare(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const width = Math.max(280, rect.width);
+        const height = Math.max(240, rect.height);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const margin = 34;
+        const plotSize = Math.min(width - 2 * margin, height - 2 * margin);
+        const scale = plotSize / 10;
+        const cx = width / 2;
+        const cy = height / 2;
+        const point = (x, y) => ({ x: cx + x * scale, y: cy - y * scale });
+        return { ctx, width, height, scale, cx, cy, point };
+      }
+
+      function drawGrid(plot) {
+        const { ctx, point } = plot;
+        ctx.save();
+        ctx.lineWidth = 1;
+        ctx.font = '11px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        for (let n = -5; n <= 5; n++) {
+          const v1 = point(n, -5), v2 = point(n, 5);
+          const h1 = point(-5, n), h2 = point(5, n);
+          ctx.strokeStyle = n === 0 ? colors.axis : colors.grid;
+          ctx.beginPath(); ctx.moveTo(v1.x, v1.y); ctx.lineTo(v2.x, v2.y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(h1.x, h1.y); ctx.lineTo(h2.x, h2.y); ctx.stroke();
+        }
+
+        ctx.fillStyle = colors.axis;
+        const xLabel = point(5, 0);
+        const yLabel = point(0, 5);
+        ctx.fillText('x', xLabel.x + 11, xLabel.y - 4);
+        ctx.fillText('y', yLabel.x + 9, yLabel.y - 10);
+        ctx.restore();
+      }
+
+      function drawArrow(plot, x0, y0, vx, vy, label, color) {
+        const { ctx, point } = plot;
+        const start = point(x0, y0);
+        const end = point(x0 + vx, y0 + vy);
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const length = Math.hypot(dx, dy);
+
+        if (length < 0.5) {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(start.x, start.y, 3, 0, 2 * Math.PI); ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        const ux = dx / length;
+        const uy = dy / length;
+        const head = Math.min(12, Math.max(7, length * 0.18));
+        const wing = head * 0.55;
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(end.x, end.y);
+        ctx.lineTo(end.x - head * ux + wing * uy, end.y - head * uy - wing * ux);
+        ctx.lineTo(end.x - head * ux - wing * uy, end.y - head * uy + wing * ux);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = 'bold 13px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, end.x + ux * 13, end.y + uy * 13);
+        ctx.restore();
+      }
+
+      function drawForceTable(s) {
+        const plot = prepare($('force-canvas'));
+        drawGrid(plot);
+        const { ctx, point, scale } = plot;
+        const center = point(0, 0);
+
+        ctx.save();
+        ctx.strokeStyle = '#253040';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 4 * scale, 0, 2 * Math.PI);
+        ctx.stroke();
+
+        const balanced = s.R.mag < tolerance;
+        const ringScale = balanced ? 0 : 0.25 / s.R.mag;
+        const ring = point(ringScale * s.R.x, ringScale * s.R.y);
+        ctx.fillStyle = balanced ? '#16874b' : '#df3348';
+        ctx.beginPath(); ctx.arc(ring.x, ring.y, 6, 0, 2 * Math.PI); ctx.fill();
+        ctx.restore();
+
+        drawArrow(plot, 0, 0, s.A.x, s.A.y, 'A', colors.A);
+        drawArrow(plot, 0, 0, s.B.x, s.B.y, 'B', colors.B);
+        drawArrow(plot, 0, 0, s.C.x, s.C.y, 'C', colors.C);
+        if (s.showResultant) drawArrow(plot, 0, 0, s.R.x, s.R.y, 'R', colors.R);
+        if (s.showEquilibrant) drawArrow(plot, 0, 0, s.E.x, s.E.y, 'E', colors.E);
+      }
+
+      function drawHeadToTail(s) {
+        const plot = prepare($('head-canvas'));
+        drawGrid(plot);
+        if (s.showHead) {
+          drawArrow(plot, 0, 0, s.A.x, s.A.y, 'A', colors.A);
+          drawArrow(plot, s.A.x, s.A.y, s.B.x, s.B.y, 'B', colors.B);
+          drawArrow(plot, s.A.x + s.B.x, s.A.y + s.B.y, s.C.x, s.C.y, 'C', colors.C);
+        }
+        if (s.showResultant) drawArrow(plot, 0, 0, s.R.x, s.R.y, 'R', colors.R);
+      }
+
+      function dashedComponents(plot, v, color) {
+        const { ctx, point } = plot;
+        const origin = point(0, 0);
+        const xPoint = point(v.x, 0);
+        const end = point(v.x, v.y);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y); ctx.lineTo(xPoint.x, xPoint.y); ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawComponents(s) {
+        const plot = prepare($('component-canvas'));
+        drawGrid(plot);
+        drawArrow(plot, 0, 0, s.A.x, s.A.y, 'A', colors.A);
+        drawArrow(plot, 0, 0, s.B.x, s.B.y, 'B', colors.B);
+        drawArrow(plot, 0, 0, s.C.x, s.C.y, 'C', colors.C);
+        if (s.showComponents) {
+          dashedComponents(plot, s.A, colors.A);
+          dashedComponents(plot, s.B, colors.B);
+          dashedComponents(plot, s.C, colors.C);
+        }
+        if (s.showResultant) drawArrow(plot, 0, 0, s.R.x, s.R.y, 'R', colors.R);
+      }
+
+      const valueRows = v => `
+        <p>Magnitude: ${v.mag.toFixed(2)} N</p>
+        <p>Angle: ${v.ang.toFixed(1)}°</p>
+        <p>x: ${v.x.toFixed(2)} N</p>
+        <p>y: ${v.y.toFixed(2)} N</p>`;
+
+      function updateInfo(s) {
+        $('info-grid').innerHTML = `
+          <section class="info-section"><h3>Vector A</h3>${valueRows(s.A)}</section>
+          <section class="info-section b"><h3>Vector B</h3>${valueRows(s.B)}</section>
+          <section class="info-section c"><h3>Vector C</h3>${valueRows(s.C)}</section>
+          <section class="info-section r"><h3>Resultant R = A + B + C</h3>${valueRows(s.R)}</section>
+          <section class="info-section e"><h3>Equilibrant E = −R</h3>${valueRows(s.E)}</section>`;
+      }
+
+      function update() {
+        const s = state();
+        $('a-mag-out').value = `${s.A.mag.toFixed(2)} N`;
+        $('a-ang-out').value = `${s.A.ang.toFixed(1)}°`;
+        $('b-mag-out').value = `${s.B.mag.toFixed(2)} N`;
+        $('b-ang-out').value = `${s.B.ang.toFixed(1)}°`;
+        $('c-mag-out').value = `${s.C.mag.toFixed(2)} N`;
+        $('c-ang-out').value = `${s.C.ang.toFixed(1)}°`;
+
+        const balanced = s.R.mag < tolerance;
+        $('status').textContent = balanced ? 'IN EQUILIBRIUM' : 'NOT IN EQUILIBRIUM';
+        $('status').classList.toggle('good', balanced);
+
+        drawForceTable(s);
+        drawHeadToTail(s);
+        drawComponents(s);
+        updateInfo(s);
+      }
+
+      inputs.forEach(input => input.addEventListener('input', update));
+      inputs.forEach(input => input.addEventListener('change', update));
+
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(update, 80);
+      });
+
+      update();
+    })();
+  </script>
+</body>
+</html>
